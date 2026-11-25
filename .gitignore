@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Üretilen veri (kod tekrar üretir)
+data/*.csv
+
+# Frontend
+node_modules/
+dist/
