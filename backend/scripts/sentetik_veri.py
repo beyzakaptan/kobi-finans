@@ -1,33 +1,75 @@
+from datetime import date, timedelta
 from pathlib import Path
+import random
+
 import pandas as pd
 
-# Bu dosya backend/scripts/içinde. İki üst klasör çıkınca proje köküne (kobi-finans)ulaşırız.
 PROJE_KOKU = Path(__file__).resolve().parents[2]
 VERI_KLASORU = PROJE_KOKU / "data"
 
-banka_hareketleri = [
-    {"bank_name": "Ziraat", "reference_no": "ZR0001", "transaction_date": "2026-11-01 10:15",
-     "description": "KIRA ODEMESI KASIM", "counterparty": "Ev Sahibi",
-     "amount": -15000.00, "balance": 35000.00},
-    {"bank_name": "Ziraat", "reference_no": "ZR0002", "transaction_date": "2026-11-02 09:00",
-     "description": "POS UYE ISYERI 0123 NET TUTAR", "counterparty": "POS",
-     "amount": 9750.00, "balance": 44750.00},
-    {"bank_name": "Ziraat", "reference_no": "ZR0003", "transaction_date": "2026-11-03 14:32",
-     "description": "EFT FATURA ODEMESI F-1001", "counterparty": "Müşteri A",
-     "amount": 4200.00, "balance": 48950.00},
-         {"bank_name": "Ziraat", "reference_no": "ZR0004", "transaction_date": "2026-11-04 17:00",
-     "description": "MAAS ODEMESI KASIM", "counterparty": "Ahmet Yılmaz",
-     "amount": -12000, "balance": 36950.00},
-     
-]
+# her çalıştırmada aynı rastgele sayıları üretmek için seed belirliyoruz
+random.seed(42)
 
-#Listeyi pandas tablosuna çevir.Excel sayfasının pythondaki hali.
-df = pd.DataFrame(banka_hareketleri)
-print(df)
+BASLANGIC_TARIHI = date(2026, 11, 1)
+GUN_SAYISI = 30
+BASLANGIC_BAKIYESI = 50000.00
 
-#Tabloyu CSV olarak kaydet. Pandasın satır numaaralarını dosyaya yazmamak için inex=False yazıyoruz.
+#tek bir banka hareketini sözlük olarakdöndüren fonksiyon tanımlıyoruz
+def hareket(gun, saat, aciklama, karsi_taraf, tutar):
+    return{"transaction_date": f"{gun} {saat}", "description": aciklama, "counterparty": karsi_taraf, "amount": tutar}
+
+hareketler = []
+    
+    
+for i in range(GUN_SAYISI):
+    gun = BASLANGIC_TARIHI + timedelta(days = i)
+    # her gün dünkü kartlı satışların parası POS tan gelir.
+    pos_tutari = round (random.uniform(3000, 15000), 2)
+    hareketler.append(hareket(gun, "09:00", "POS UYE ISYERI 0123 NET TUTAR", "POS", pos_tutari))
+
+    
+    #bazı günler müşteri EFT ile fatura öder. random.random() 0 ile 1 arasında sayı verir
+    # 0.3 ten küçükse yani %30 ihtimalle bu blok çalışır.
+    if random.random() < 0.3:
+        eft_tutari = round(random.uniform(1000, 8000), 2)
+        hareketler.append(hareket(gun, "14:30", "EFT FATURA ODEMESI", "Müşteri", eft_tutari))
+
+        #ayın belli günlerinde sabit giderler vardır 
+
+        if gun.day == 1:
+            hareketler.append(hareket(gun, "10:15", "KIRA ODEMESI", "Ev Sahibi", -15000.00))
+
+        if gun.day == 5:
+            hareketler.append(hareket(gun, "17:00", "MAAS ODEMESI", "Ahmet Yılmaz", -12000.00))
+
+        if gun.day == 15:
+            hareketler.append(hareket(gun, "11:30", "ELEKTRIK FATURASI", "CK Enerji", -2350.00))
+
+        if gun.weekday() == 0:
+            tedarikci_odemesi = round(random.uniform(40000, 70000), 2)
+            hareketler.append(hareket(gun, "15:45", "TEDARIKCI ODEMESI", "Toptancı A.Ş.", -tedarikci_odemesi))
+
+
+df = pd.DataFrame(hareketler)
+
+
+# Tarihine göre sırala (aynı gün içinde saat sırasına da uyar).
+df = df.sort_values(by="transaction_date").reset_index(drop=True)
+
+# Sabit ve sıra numarası olan sütunlar.
+df["bank_name"] = "Ziraat"
+df["reference_no"] = [f"ZR{n:04d}" for n in range(1, len(df) + 1)]
+
+# bakiye : başlangıç + o satıra kadarki tüm tutarların toplamı 
+#cumsum kümülatif toplamdır.
+df["balance"] = (BASLANGIC_BAKIYESI + df["amount"].cumsum()).round(2)
+
+
+# Sütunları veri modelindeki sıraya koy.
+df = df[["bank_name", "reference_no", "transaction_date", "description",
+         "counterparty", "amount", "balance"]]
+
+print(df.head(10))
+print(f"Toplam {len(df)} hareket, ay sonu bakiyesi: {df['balance'].iloc[-1]:,.2f} TL")
+
 df.to_csv(VERI_KLASORU / "banka_hareketleri.csv", index=False)
-print("Kaydedildi:", VERI_KLASORU / "banka_hareketleri.csv")
-
-
-
