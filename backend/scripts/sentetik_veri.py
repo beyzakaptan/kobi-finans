@@ -14,7 +14,7 @@ BASLANGIC_TARIHI = date(2026, 11, 1)
 GUN_SAYISI = 30
 BASLANGIC_BAKIYESI = 50000.00
 
-#tek bir banka hareketini sözlük olarakdöndüren fonksiyon tanımlıyoruz
+#tek bir banka hareketini sözlük olarak döndüren fonksiyon tanımlıyoruz
 def hareket(gun, saat, aciklama, karsi_taraf, tutar):
     return{"transaction_date": f"{gun} {saat}", "description": aciklama, "counterparty": karsi_taraf, "amount": tutar}
 
@@ -50,6 +50,10 @@ pos_df["reference_no"] = [f"POS{n:05d}" for n in range(1, len(pos_df) + 1)]
 pos_df.to_csv(VERI_KLASORU / "pos_satislari.csv", index=False)
 print(pos_df.head())
 print(f"Toplam {len(pos_df)} POS satışı, toplam komisyon: {pos_df['commission_amount'].sum():,.2f} TL")
+
+# Her ödeme gününe düşecek net POS tutarı 
+gunluk_pos = pos_df.groupby("settlement_date")["net_amount"].sum().round(2)
+print(gunluk_pos.head())
 # ---------- POS SATIŞLARI BİTTİ ----------
 
 hareketler = []
@@ -58,9 +62,9 @@ hareketler = []
 for i in range(GUN_SAYISI):
     gun = BASLANGIC_TARIHI + timedelta(days = i)
     # her gün dünkü kartlı satışların parası POS tan gelir.
-    pos_tutari = round (random.uniform(3000, 15000), 2)
-    hareketler.append(hareket(gun, "09:00", "POS UYE ISYERI 0123 NET TUTAR", "POS", pos_tutari))
-
+        # O güne POS'tan para düşüyorsa, net toplamı bankaya giriş olarak yaz.
+    if gun in gunluk_pos.index:
+        hareketler.append(hareket(gun, "09:00", "POS UYE ISYERI 0123 NET TUTAR", "POS", gunluk_pos[gun]))
     
 #bazı günler müşteri EFT ile fatura öder. random.random() 0 ile 1 arasında sayı verir
 # 0.3 ten küçükse yani %30 ihtimalle bu blok çalışır.
