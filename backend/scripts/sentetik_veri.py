@@ -113,3 +113,41 @@ print(f"Toplam {len(df)} hareket, ay sonu bakiyesi: {df['balance'].iloc[-1]:,.2f
 df.to_csv(VERI_KLASORU / "banka_hareketleri.csv", index=False)
 
 
+# ---------- ŞİRKET DEFTERİ ----------
+# Açıklamada hangi kelime geçiyorsa hangi kategori olduğu
+KATEGORILER = {
+    "POS": "satis",
+    "EFT FATURA": "tahsilat",
+    "KIRA": "kira",
+    "MAAS": "maas",
+    "ELEKTRIK": "fatura",
+    "TEDARIKCI": "tedarikci",
+}
+
+
+def kategori_bul(aciklama):
+    for anahtar, kategori in KATEGORILER.items():
+        if anahtar in aciklama:
+            return kategori
+    return "diger"
+
+
+defter = pd.DataFrame({
+    "entry_date": pd.to_datetime(df["transaction_date"]).dt.date,
+    "document_no": [f"D{n:04d}" for n in range(1, len(df) + 1)],
+    "description": df["description"],
+    "category": df["description"].apply(kategori_bul),
+    "account": "banka",
+    "amount": df["amount"],
+})
+
+defter.to_csv(VERI_KLASORU / "defter.csv", index=False)
+print(defter.head(10))
+print(defter.groupby("category")["amount"].sum().round(2))
+
+# ---------- KONTROL: Banka ve defter tutuyor mu? ----------
+banka_toplam = df["amount"].sum()
+defter_toplam = defter["amount"].sum()
+print("Banka toplamı:", round(banka_toplam, 2))
+print("Defter toplamı:", round(defter_toplam, 2))
+print("Tutuyor mu?", round(banka_toplam, 2) == round(defter_toplam, 2))
