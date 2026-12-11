@@ -141,7 +141,7 @@ defter = pd.DataFrame({
     "amount": df["amount"],
 })
 
-defter.to_csv(VERI_KLASORU / "defter.csv", index=False)
+defter.to_csv(VERI_KLASORU / "defter_temiz.csv", index=False)
 print(defter.head(10))
 print(defter.groupby("category")["amount"].sum().round(2))
 
@@ -151,3 +151,71 @@ defter_toplam = defter["amount"].sum()
 print("Banka toplamı:", round(banka_toplam, 2))
 print("Defter toplamı:", round(defter_toplam, 2))
 print("Tutuyor mu?", round(banka_toplam, 2) == round(defter_toplam, 2))
+
+
+# ---------- KASITLI HATALAR ----------
+# Muhasebecinin yapabileceği hataları deftere bilerek koyuyoruz.
+# Neyi nereye koyduğumuzu "cevap anahtarı"na yazıyoruz.
+# Temiz defterin bir kopyasını alıyor ve rastgele seçtiği 10 satıra 4 çeşit "muhasebeci hatası" yapıyor
+
+hatali_defter = defter.copy()
+cevap_anahtari = []
+
+# 10 farklı satır seç, her hata türüne birkaç tane ayır
+secilenler = random.sample(list(hatali_defter.index), 10)
+eksik = secilenler[0:3]
+yanlis_tutar = secilenler[3:6]
+gec_tarih = secilenler[6:8]
+cift = secilenler[8:10]
+
+# 1) Yanlış tutar: muhasebeci tutarı yanlış yazmış
+for i in yanlis_tutar:
+    dogru = hatali_defter.loc[i, "amount"]
+    yanlis = round(dogru + random.choice([-100, -10, 10, 100]), 2)
+    hatali_defter.loc[i, "amount"] = yanlis
+    cevap_anahtari.append({"hata_turu": "yanlis_tutar",
+                           "document_no": hatali_defter.loc[i, "document_no"],
+                           "aciklama": hatali_defter.loc[i, "description"],
+                           "dogru_tutar": dogru, "deftere_yazilan": yanlis})
+
+# 2) Geç tarih: muhasebeci kaydı 2 gün geç girmiş
+for i in gec_tarih:
+    hatali_defter.loc[i, "entry_date"] = hatali_defter.loc[i, "entry_date"] + timedelta(days=2)
+    cevap_anahtari.append({"hata_turu": "gec_tarih",
+                           "document_no": hatali_defter.loc[i, "document_no"],
+                           "aciklama": hatali_defter.loc[i, "description"],
+                           "dogru_tutar": hatali_defter.loc[i, "amount"], "deftere_yazilan": None})
+
+# 3) Çift kayıt: aynı hareket deftere iki kez girilmiş
+kopyalar = hatali_defter.loc[cift].copy()
+kopyalar["document_no"] = [f"D9{n:03d}" for n in range(1, len(kopyalar) + 1)]
+for _, satir in kopyalar.iterrows():
+    cevap_anahtari.append({"hata_turu": "cift_kayit",
+                           "document_no": satir["document_no"],
+                           "aciklama": satir["description"],
+                           "dogru_tutar": None, "deftere_yazilan": satir["amount"]})
+
+# 4) Eksik kayıt: muhasebeci bu hareketleri hiç yazmamış
+for i in eksik:
+    cevap_anahtari.append({"hata_turu": "eksik_kayit",
+                           "document_no": hatali_defter.loc[i, "document_no"],
+                           "aciklama": hatali_defter.loc[i, "description"],
+                           "dogru_tutar": hatali_defter.loc[i, "amount"], "deftere_yazilan": None})
+hatali_defter = hatali_defter.drop(eksik)
+
+# Kopyaları ekle, tarihe göre sırala, kaydet
+hatali_defter = pd.concat([hatali_defter, kopyalar])
+hatali_defter = hatali_defter.sort_values("entry_date").reset_index(drop=True)
+hatali_defter.to_csv(VERI_KLASORU / "defter.csv", index=False)
+
+cevap_df = pd.DataFrame(cevap_anahtari)
+cevap_df.to_csv(VERI_KLASORU / "beklenen_hatalar.csv", index=False)
+
+# Karşılaştırma: artık tutmamalı
+print("\n--- HATALI DEFTER ---")
+print("Banka satır sayısı:", len(df), "| Defter satır sayısı:", len(hatali_defter))
+print("Banka toplamı:", round(df["amount"].sum(), 2))
+print("Defter toplamı:", round(hatali_defter["amount"].sum(), 2))
+print("\nCevap anahtarı:")
+print(cevap_df)
+
