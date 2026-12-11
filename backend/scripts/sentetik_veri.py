@@ -111,3 +111,5 @@ print(df.head(10))
 print(f"Toplam {len(df)} hareket, ay sonu bakiyesi: {df['balance'].iloc[-1]:,.2f} TL")
 
 df.to_csv(VERI_KLASORU / "banka_hareketleri.csv", index=False)
+
+
