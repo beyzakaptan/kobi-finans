@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    container_name: kobi-db
+    environment:
+      POSTGRES_USER: kobi
+      POSTGRES_PASSWORD: kobi_gelistirme
+      POSTGRES_DB: kobi_finans
+    ports:
+      - "5432:5432"
+    volumes:
+      - kobi_veri:/var/lib/postgresql/data
+
+volumes:
+  kobi_veri:
