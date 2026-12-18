@@ -11,7 +11,14 @@ engine = create_engine("postgresql+psycopg://kobi:kobi_gelistirme@localhost:5432
 PROJE = Path(__file__).resolve().parents[2]
 
 app = FastAPI(title="KOBİ Finans API")
+from fastapi.middleware.cors import CORSMiddleware
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 def json_yap(df):
     # Tabloyu tarayıcının anlayacağı JSON yazısına çevirir
